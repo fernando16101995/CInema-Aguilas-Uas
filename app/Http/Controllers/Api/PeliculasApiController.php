@@ -69,6 +69,11 @@ class PeliculasApiController extends Controller
             $genre = $request->input('genre');
             $query->where('genre', 'LIKE', "%$genre%");
         }
+
+        if ($request->has('search')) {
+            $searchTerm = $request->input('search');
+            $query->where('title', 'ILIKE', "%$searchTerm%");
+        }
         
         return response()->json($query->get());
     }

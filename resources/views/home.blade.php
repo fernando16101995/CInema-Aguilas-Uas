@@ -27,7 +27,12 @@
             </ul>
         </nav>
         
-        <div class="search-trigger-container">
+        <div class="search-trigger-container" style="display: flex; gap: 10px; align-items: center;">
+            <div class="search-bar-wrapper" style="position: relative;">
+                <input type="text" id="traditionalSearchInput" placeholder="Buscar título..." 
+                    style="padding: 8px 12px; border-radius: 20px; border: 1px solid #444; background: #333; color: white; width: 200px; outline: none;">
+                <button onclick="buscarPeliculasTradicional()" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #aaa; cursor: pointer;">🔍</button>
+            </div>
             <button class="btn-search-ia-trigger" onclick="openSearchModal()">
                 <span>✨</span> Buscador IA
             </button>
@@ -242,6 +247,61 @@
         document.getElementById('aiSearchInput').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') buscarPeliculasIA();
         });
+
+        document.getElementById('traditionalSearchInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') buscarPeliculasTradicional();
+        });
+
+        async function buscarPeliculasTradicional() {
+            const input = document.getElementById('traditionalSearchInput');
+            const query = input.value.trim();
+            const contenedorResultados = document.getElementById('seccion-resultados-ia'); // Contenedor compartido para la visualización de resultados.
+            const catalogoNormal = document.getElementById('catalogo-original');
+            const grid = document.getElementById('grid-resultados');
+            const tituloSeccion = document.querySelector('.section-title'); // Referencia al elemento de título de la sección.
+
+            if (!query) {
+                cerrarResultadosIA(); // Restablecer la interfaz en caso de entrada vacía.
+                return;
+            }
+
+            catalogoNormal.style.display = 'none';
+            contenedorResultados.style.display = 'block';
+            tituloSeccion.innerText = `Resultados para: "${query}"`;
+            grid.innerHTML = '<p style="color:gray; width:100%; text-align:center; padding: 50px;">Buscando...</p>';
+
+            try {
+                const response = await fetch(`/api/peliculas?search=${encodeURIComponent(query)}`);
+                if (!response.ok) throw new Error('Error en la API');
+                const peliculas = await response.json();
+                grid.innerHTML = ''; 
+
+                if (peliculas.length === 0) {
+                    grid.innerHTML = '<p style="text-align:center; width:100%; padding: 50px;">No se encontraron películas con ese título.</p>';
+                    return;
+                }
+
+                peliculas.forEach(peli => {
+                    const peliString = JSON.stringify(peli).replace(/"/g, '&quot;');
+                    const card = `
+                        <div class="movie-card" style="margin: 10px; width: 200px;"> 
+                            <a href="#" onclick='openMovieTab(${peliString})'>
+                                <img src="${peli.poster_url}" alt="${peli.title}" style="width:100%; border-radius:8px;">
+                            </a>
+                            <div class="movie-info">
+                                <h3>${peli.title}</h3>
+                                <p>${peli.genre}</p>
+                            </div>
+                        </div>
+                    `;
+                    grid.innerHTML += card;
+                });
+
+            } catch (error) {
+                console.error(error);
+                grid.innerHTML = '<p style="color:red; text-align:center;">Error al buscar.</p>';
+            }
+        }
     </script>
 
 </body>
