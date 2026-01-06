@@ -22,7 +22,7 @@ class Consulta(BaseModel):
     prompt: str
 
 def obtener_peliculas_de_db():
-    print(f"🔌 Conectando a PostgreSQL en puerto {DB_CONFIG['port']}...")
+   
     try:
         conn = psycopg2.connect(**DB_CONFIG)
         cur = conn.cursor()
@@ -60,8 +60,7 @@ async def iniciar_cerebro():
     docs = obtener_peliculas_de_db()
     
     if docs:
-        print(f"\n👀 CHECK DE DATOS (Lo que la IA leyó de la primera peli):")
-        print(f"👉 {docs[0].page_content}\n")
+        
 
         print("📥 Cargando modelo...")
         embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
@@ -72,7 +71,7 @@ async def iniciar_cerebro():
             collection_metadata={"hnsw:space": "cosine"} 
         )
         
-        print("🚀 ¡IA lista para recomendar (Modo Coseno Activo)!")
+        
 
 @app.post("/recomendar")
 async def recomendar_endpoint(consulta: Consulta):
@@ -102,24 +101,21 @@ async def recomendar_endpoint(consulta: Consulta):
     umbral_limite = 0.6
 
     if mejor_score > 0.6:
-        print("   ⚠️ Calidad de coincidencia baja (posibles descripciones cortas).")
-        print("   🔓 Activando modo flexible...")
+       
         umbral_limite = max(0.70, mejor_score + 0.05) 
 
     ids_encontrados = []
     
-    print(f"   🎯 Umbral aplicado: {umbral_limite:.4f}")
+   
 
     for doc, score in resultados:
         p_id = doc.metadata["id"]
         
         if score < umbral_limite:
-            print(f"   ✅ ACEPTADA (ID: {p_id}) - Score: {score:.4f}")
+           
             ids_encontrados.append(p_id)
         else:
-            print(f"   ⛔ CORTE (ID: {p_id}) - Score: {score:.4f}")
+           
             break 
-            
-    print(f"👉 Total enviadas: {len(ids_encontrados)}\n")
     
     return {"movie_ids": ids_encontrados}
