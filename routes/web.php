@@ -6,55 +6,73 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Admin\PeliculasController; 
 use App\Http\Controllers\Admin\UserController; 
 use App\Http\Controllers\NetflixProfileController;
+use App\Http\Controllers\UserProfileController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\PlaybackController;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\PrivacyController;
+use App\Http\Controllers\AyudaController;
 use App\Http\Middleware\CheckSubscription;
 use App\Models\HistorialVista;
 use App\Models\Peliculas;
+use App\Http\Controllers\FavoritoController;
+use Illuminate\Support\Facades\Password;
 
 
 Route::get('/', function () {
     return view('welcome');
 });
 
-// Ruta del dashboard de USUARIO NORMAL
-Route::get('/dashboard', function () {
-    
-    // --- 1. LÓGICA DEL CATÁLOGO GENERAL 
-    $peliculas = Peliculas::all(); // Obtiene todas las películas de Postgres
+// Ruta del home de USUARIO NORMAL
+Route::get('/home', function () {
+    // --- LÓGICA DE PERFIL Y CATÁLOGO ---
+    $perfilId = session('active_profile_id');
+    $activeProfile = $perfilId ? \App\Models\Profile::find($perfilId) : null;
 
-    // --- 2. LÓGICA DE "SEGUIR VIENDO" 
-    $perfilId = session('active_profile_id'); // Obtiene el perfil de la sesión
-    
-    $peliculasSeguirViendo = collect(); // Crea una lista vacía por si no hay historial
+    if ($activeProfile && $activeProfile->es_niño) {
+        // Perfil de niño: solo películas de animación
+        $peliculas = Peliculas::where('genre', 'LIKE', '%Animacion%')->get();
+    } else {
+        // Perfil de adulto: todas las películas
+        $peliculas = Peliculas::all();
+    }
+  // 2. OBTENER FAVORITOS DEL PERFIL ACTUAL (Desde la tabla SQL)
+    $favoritosIds = DB::table('favoritos')
+        ->where('perfil_id', $perfilId)
+        ->pluck('pelicula_id')
+        ->toArray();
 
-    if ($perfilId) {
-        // Busca en MongoDB el historial de ESE perfil
+    // 3. Marcar las películas
+    foreach ($peliculas as $pelicula) {
+        $pelicula->is_favorite = in_array($pelicula->id, $favoritosIds);
+    }
+    // --- LÓGICA DE "SEGUIR VIENDO" ---
+    $peliculasSeguirViendo = collect();
+    if ($activeProfile) {
         $historial = HistorialVista::where('perfil_id', $perfilId)
-                                    ->orderBy('updated_at', 'desc')
-                                    ->take(10)
-                                    ->pluck('pelicula_id'); // IDs de Postgres
-        
+            ->orderBy('updated_at', 'desc')
+            ->take(10)
+            ->pluck('pelicula_id');
+
         if ($historial->count() > 0) {
-            // Busca las películas en Postgres y las reordena
             $peliculasSeguirViendo = Peliculas::findMany($historial)
-                                          ->sortBy(function ($pelicula) use ($historial) {
-                                              return array_search($pelicula->id, $historial->toArray());
-                                          });
+                ->sortBy(function ($pelicula) use ($historial) {
+                    return array_search($pelicula->id, $historial->toArray());
+                });
         }
     }
-    
-    // --- 3. DEVUELVE LA VISTA 
-    return view('dashboard', [
-        'peliculas' => $peliculas,
-        'peliculasSeguirViendo' => $peliculasSeguirViendo
-    ]);
 
+    return view('home', [
+        'peliculas' => $peliculas,
+        'peliculasSeguirViendo' => $peliculasSeguirViendo,
+        'activeProfile' => $activeProfile,
+    ]);
 })->middleware([
     'auth',
     'verified',
     'profile.selected',
     CheckSubscription::class
-])->name('dashboard');
+])->name('home');
 
 Route::get('/catalog', function () {
     $peliculas = Peliculas::all();
@@ -78,6 +96,38 @@ Route::middleware('auth')->group(function () {
     Route::get('/profiles/{profile}/select', [NetflixProfileController::class, 'select'])->name('profiles.select');
     // Ruta para registrar la vista (usada por JavaScript)
     Route::post('/playback/log-view', [PlaybackController::class, 'registrarVista'])->name('playback.log');
+
+    // Rutas para el botón de favoritos
+    Route::get('/favoritos', [FavoritoController::class, 'index'])->name('favoritos.index');
+    Route::post('/favoritos/{peliculaId}', [FavoritoController::class, 'store'])->name('favoritos.store');
+    Route::delete('/favoritos/{peliculaId}', [FavoritoController::class, 'destroy'])->name('favoritos.destroy');
+    
+    //-----------------------------------------------------------------------------------------------
+    // Rutas para administrar perfiles (CRUD completo)
+    Route::get('/manage-profiles', [UserProfileController::class, 'index'])->name('user-profiles.index');
+    Route::get('/manage-profiles/create', [UserProfileController::class, 'create'])->name('user-profiles.create');
+    Route::post('/manage-profiles', [UserProfileController::class, 'store'])->name('user-profiles.store');
+    Route::get('/manage-profiles/{id}/edit', [UserProfileController::class, 'edit'])->name('user-profiles.edit');
+    Route::put('/manage-profiles/{id}', [UserProfileController::class, 'update'])->name('user-profiles.update');
+    Route::delete('/manage-profiles/{id}', [UserProfileController::class, 'destroy'])->name('user-profiles.destroy');
+    
+    //-----------------------------------------------------------------------------------------------
+    // Rutas para ajustes
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::post('/settings/toggle-dark-mode', [SettingsController::class, 'toggleDarkMode'])->name('settings.toggle-dark-mode');
+    
+    //-----------------------------------------------------------------------------------------------
+    // Rutas para cuenta
+    Route::get('/account', [AccountController::class, 'index'])->name('account.index');
+    Route::put('/account', [AccountController::class, 'update'])->name('account.update');
+    
+    //-----------------------------------------------------------------------------------------------
+    // Rutas para privacidad y términos
+    Route::get('/privacy', [PrivacyController::class, 'index'])->name('privacy.index');
+    
+    //-----------------------------------------------------------------------------------------------
+    // Ruta para ayuda
+    Route::get('/ayuda', [AyudaController::class, 'index'])->name('ayuda');
 });
 
 // Carga rutas de login, register, logout
