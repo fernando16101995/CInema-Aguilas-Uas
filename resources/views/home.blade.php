@@ -10,8 +10,66 @@
     @php $urls = $peliculas->pluck('video_url', 'id'); @endphp
     <script>
         window.homePlaybackLogRoute = "{{ route('playback.log') }}";
-        window.peliculaUrls = JSON.parse('{!! addslashes(json_encode($urls)) !!}');
-    </script>
+        window.peliculaUrls = JSON.parse('{!! addslashes(json_encode($urls)) !!}');        
+        // Función para abrir detalles de película
+        function openMovieTab(pelicula) {
+            console.log('openMovieTab llamada con:', pelicula);
+            try {
+                const win = window.open('', '_blank');
+                if (!win) {
+                    alert('Por favor, permite las ventanas emergentes para ver los detalles de la película');
+                    return false;
+                }
+                win.document.write(`
+                    <html lang="es">
+                    <head>
+                        <title>${pelicula.title}</title>
+                        <meta charset="UTF-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                        <style>
+                            body { font-family: 'Poppins', sans-serif; background: #001F3F; color: #fff; margin: 0; padding: 0; }
+                            .container { max-width: 600px; margin: 40px auto; background: #012040; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); padding: 2rem; }
+                            img { width: 100%; border-radius: 8px; margin-bottom: 1.5rem; }
+                            h1 { color: #FFD700; margin-bottom: 1rem; }
+                            .meta { color: #FFD700; margin-bottom: 1rem; }
+                            .desc { margin-bottom: 2rem; line-height: 1.6; }
+                            .btn-play { background: #FFD700; color: #001F3F; padding: 0.7rem 1.5rem; border-radius: 8px; font-weight: bold; text-decoration: none; font-size: 1.1rem; display: inline-block; }
+                            .btn-play:hover { background: #fff; color: #001F3F; }
+                            .btn-back { background: #4b5563; color: #fff; padding: 0.7rem 1.5rem; border-radius: 8px; font-weight: bold; text-decoration: none; font-size: 1.1rem; display: inline-block; margin-top: 1.5rem; border: none; cursor: pointer; }
+                            .btn-back:hover { background: #FFD700; color: #001F3F; }
+                        </style>
+                        <script>
+                            function clickReproducir() {
+                                if (window.opener && window.opener.logView) {
+                                    window.opener.logView(${pelicula.id}, "${pelicula.video_url}"); 
+                                }
+                                if ('${pelicula.video_url}'.startsWith('http')) {
+                                    window.open('${pelicula.video_url}', '_blank');
+                                } else {
+                                    window.location.href = '${pelicula.video_url}';
+                                }
+                            }
+                        <\/script>
+                    </head>
+                    <body>
+                        <div class="container">
+                            <img src="${pelicula.poster_url}" alt="${pelicula.title}">
+                            <h1>${pelicula.title}</h1>
+                            <div class="meta">${pelicula.genre} · ${pelicula.duration_minutes} min</div>
+                            <div class="desc">${pelicula.description || 'Sin descripción disponible.'}</div>
+                            <a href="javascript:void(0)" class="btn-play" onclick="clickReproducir()">▶ Reproducir</a>
+                            <button class="btn-back" onclick="window.close()">Volver al inicio</button>
+                        </div>
+                    </body>
+                    </html>
+                `);
+                win.document.close();
+            } catch (error) {
+                console.error('Error al abrir ventana:', error);
+                alert('Error al abrir los detalles de la película');
+            }
+            return false;
+        }    </script>
     <script src="{{ asset('js/home.js') }}" defer></script>
 </head>
 
