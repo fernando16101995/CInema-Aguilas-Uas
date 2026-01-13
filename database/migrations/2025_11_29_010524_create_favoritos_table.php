@@ -11,24 +11,19 @@ return new class extends Migration
      *
      * @return void
      */
-    public function up()
-    {
-        Schema::create('favoritos', function (Blueprint $table) {
-            $table->id();
+ public function up()
+{
+    Schema::dropIfExists('favoritos'); // Borramos la anterior para recrearla bien
+    Schema::create('favoritos', function (Blueprint $table) {
+        $table->id();
+        $table->string('perfil_id'); // ID de MongoDB
+        $table->unsignedBigInteger('pelicula_id'); // ID de Postgres
+        $table->timestamps();
 
-            $table->unsignedBigInteger('user_id');
-            $table->unsignedBigInteger('pelicula_id');
-
-            $table->timestamps();
-
-            $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');
-            $table->foreign('pelicula_id')->references('id')->on('peliculas')->onDelete('cascade');
-
-            $table->unique(['user_id', 'pelicula_id']);
-
-            $table->index('created_at');
-        });
-    }
+        $table->foreign('pelicula_id')->references('id')->on('peliculas')->onDelete('cascade');
+        $table->unique(['perfil_id', 'pelicula_id']);
+    });
+}
 
     /** 
      * Reverse the migrations.

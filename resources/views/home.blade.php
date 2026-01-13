@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cinemas Aguilas Uas - Home</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     @vite(['resources/css/home.css', 'resources/css/ai-search.css'])
     @php $urls = $peliculas->pluck('video_url', 'id'); @endphp
     <script>
@@ -55,6 +56,7 @@
                 
                 <div class="profile-menu" id="profileMenu">
                     <a href="{{ route('profiles.index') }}" class="profile-menu-item">Cambiar de perfil</a>
+                    <a href="{{ route('favoritos.index') }}" class="profile-menu-item">Favoritos</a>
                     <a href="{{ route('settings.index') }}" class="profile-menu-item">Ajustes</a>
                     <a href="{{ route('privacy.index') }}" class="profile-menu-item">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -135,18 +137,29 @@
                     <div class="movie-carousel">
                         <div class="movie-scroll">
                             @foreach ($listaPeliculas as $pelicula)
-                                <div class="movie-card">
-                                    <a href="#" onclick='openMovieTab(@json($pelicula))'>
-                                        <img src="{{ $pelicula->poster_url }}" alt="{{ $pelicula->title }}">
-                                    </a>
-                                    <div class="movie-info">
-                                        <h3>{{ $pelicula->title }}</h3>
-                                        <p style="font-size:0.9rem;">{{ $pelicula->genre }}</p>
-                                        <div class="movie-actions">
-                                            <a href="javascript:void(0)" class="btn-play" onclick="logView('{{ $pelicula->id }}', '{{ $pelicula->video_url }}')">▶ Reproducir</a>
-                                        </div>
-                                    </div>
-                                </div>
+                                <div class="movie-card" style="position: relative;">
+                                   <div style="position: relative;">
+                                     <button class="btn-favorite" 
+                                         onclick="toggleFavorite(event, '{{ $pelicula->id }}', this)" 
+                                          style="position: absolute; top: 10px; right: 10px; z-index: 10; background: rgba(0,0,0,0.5); border-radius: 50%; border: none; width: 35px; height: 35px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                                           <i class="fa-heart {{ $pelicula->is_favorite ? 'fas' : 'far' }}" 
+                                                style="color: {{ $pelicula->is_favorite ? '#ff4b5c' : '#fff' }}; font-size: 1.2rem;">
+                                           </i>
+                                    </button>
+
+                                    <a href="#" onclick='openMovieTab(@json($pelicula))' style="display: block;">
+                                     <img src="{{ $pelicula->poster_url }}" alt="{{ $pelicula->title }}" style="width: 100%; border-radius: 8px;">
+                                   </a>
+                                   </div>
+
+                        <div class="movie-info">
+                      <h3>{{ $pelicula->title }}</h3>
+                          <p style="font-size:0.9rem;">{{ $pelicula->genre }}</p>
+                          <div class="movie-actions">
+                           <a href="javascript:void(0)" class="btn-play" onclick="logView('{{ $pelicula->id }}', '{{ $pelicula->video_url }}')">▶ Reproducir</a>
+                           </div>
+                           </div>
+                          </div>
                             @endforeach
                         </div>
                     </div>
@@ -302,6 +315,47 @@
                 grid.innerHTML = '<p style="color:red; text-align:center;">Error al buscar.</p>';
             }
         }
+
+        function toggleFavorite(event, movieId, button) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const icon = button.querySelector('i');
+    const isAdding = icon.classList.contains('far'); // far = no es favorito (corazón vacío)
+    
+    // URL y Método dinámicos
+    const url = `/favoritos/${movieId}`;
+    const method = isAdding ? 'POST' : 'DELETE';
+
+    fetch(url, {
+        method: method,
+        headers: {
+            // Importante: Laravel necesita el token CSRF por seguridad
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        }
+    })
+    .then(response => {
+        if (!response.ok) throw new Error('Error en el servidor');
+        return response.json();
+    })
+    .then(data => {
+        // Si el servidor guardó el cambio, actualizamos la vista
+        if (isAdding) {
+            icon.classList.replace('far', 'fas');
+            icon.style.color = '#ff4b5c';
+        } else {
+            icon.classList.replace('fas', 'far');
+            icon.style.color = '#fff';
+        }
+        console.log(data.message);
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('No se pudo actualizar el favorito');
+    });
+}
     </script>
 
 </body>

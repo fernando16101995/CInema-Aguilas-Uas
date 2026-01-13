@@ -15,6 +15,7 @@ use App\Http\Controllers\AyudaController;
 use App\Http\Middleware\CheckSubscription;
 use App\Models\HistorialVista;
 use App\Models\Peliculas;
+use App\Http\Controllers\FavoritoController;
 use Illuminate\Support\Facades\Password;
 
 
@@ -35,7 +36,16 @@ Route::get('/home', function () {
         // Perfil de adulto: todas las películas
         $peliculas = Peliculas::all();
     }
+  // 2. OBTENER FAVORITOS DEL PERFIL ACTUAL (Desde la tabla SQL)
+    $favoritosIds = DB::table('favoritos')
+        ->where('perfil_id', $perfilId)
+        ->pluck('pelicula_id')
+        ->toArray();
 
+    // 3. Marcar las películas
+    foreach ($peliculas as $pelicula) {
+        $pelicula->is_favorite = in_array($pelicula->id, $favoritosIds);
+    }
     // --- LÓGICA DE "SEGUIR VIENDO" ---
     $peliculasSeguirViendo = collect();
     if ($activeProfile) {
@@ -86,6 +96,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/profiles/{profile}/select', [NetflixProfileController::class, 'select'])->name('profiles.select');
     // Ruta para registrar la vista (usada por JavaScript)
     Route::post('/playback/log-view', [PlaybackController::class, 'registrarVista'])->name('playback.log');
+
+    // Rutas para el botón de favoritos
+    Route::get('/favoritos', [FavoritoController::class, 'index'])->name('favoritos.index');
+    Route::post('/favoritos/{peliculaId}', [FavoritoController::class, 'store'])->name('favoritos.store');
+    Route::delete('/favoritos/{peliculaId}', [FavoritoController::class, 'destroy'])->name('favoritos.destroy');
     
     //-----------------------------------------------------------------------------------------------
     // Rutas para administrar perfiles (CRUD completo)
