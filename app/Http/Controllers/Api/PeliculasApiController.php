@@ -72,7 +72,7 @@ class PeliculasApiController extends Controller
 
         if ($request->has('search')) {
             $searchTerm = $request->input('search');
-            $query->where('title', 'ILIKE', "%$searchTerm%");
+           $query->whereRaw('unaccent(title) ILIKE unaccent(?)', ["%$searchTerm%"]);
         }
         
         return response()->json($query->get());
